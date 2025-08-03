@@ -217,3 +217,190 @@ Even experienced developers run into issues. Here are some common problems and t
 * **"Ambiguous column" error?** This occurs in `JOIN`s when the same column name exists in multiple tables. Always use a table alias to specify which column you mean (e.g., `employees.id` instead of just `id`).
 
 * **Not handling ties?** When using `LIMIT 1` to get a top/bottom record, you might miss ties. Use a subquery with `RANK()` or `DENSE_RANK()` window functions to handle ties correctly.
+
+
+# Window Functions – Advanced Analytics
+
+Window functions perform calculations across a set of table rows related to the current row. Unlike `GROUP BY`, they don't collapse the result set; they return a value for each row. Window functions are essential for advanced analytics, trend analysis, and ranking within your data.
+
+---
+
+## 🧮 What Are Window Functions?
+
+- **Definition:** Functions that operate on a "window" (a set of rows) defined relative to the current row.
+- **Syntax:**  
+  `function_name(...) OVER ([PARTITION BY ...] [ORDER BY ...] [ROWS/RANGE ...])`
+- **Key Point:** The result set is not collapsed; each row retains its identity.
+
+---
+
+## 🧩 Common Window Functions
+
+| Function         | Description                    | Example Use Case                |
+|------------------|-------------------------------|---------------------------------|
+| `ROW_NUMBER()`   | Unique sequential number per row | Ranking without ties            |
+| `RANK()`         | Rank with gaps for ties        | Competition ranking             |
+| `DENSE_RANK()`   | Rank without gaps for ties     | Dense ranking                   |
+| `NTILE(n)`       | Divides rows into n buckets    | Quartiles, deciles              |
+| `LEAD()`         | Access next row's value        | Compare with next period        |
+| `LAG()`          | Access previous row's value    | Compare with previous period    |
+| `SUM()/AVG()/MIN()/MAX()` | Aggregates over a window | Running totals, moving averages |
+
+---
+
+## 🧮 Rolling Averages & Running Totals
+
+Used for trend analysis, like calculating a 7-day rolling average of sales.
+
+```sql
+-- Calculate a 7-day rolling average of an amount
+SELECT 
+    date,
+    ROUND(
+        AVG(amount) OVER (
+            ORDER BY date 
+            ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+        ), 
+        2
+    ) AS average_amount
+FROM restaurant
+ORDER BY date;
+```
+
+**How It Works:**
+- `AVG() OVER(...)`: Specifies this is a window function.
+- `ORDER BY date`: Sorts the data to establish the order of rows.
+- `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`: Defines the "window" as the current row plus the six rows before it. This window slides forward for each row.
+
+**Other Example:**
+
+```sql
+-- Running total of sales
+SELECT 
+    date,
+    SUM(amount) OVER (ORDER BY date) AS running_total
+FROM restaurant
+ORDER BY date;
+```
+
+---
+
+## 🏆 Ranking Functions
+
+Assign a rank to each row within a defined partition.
+
+```sql
+SELECT 
+    name,
+    salary,
+    ROW_NUMBER() OVER (ORDER BY salary DESC) AS rn,
+    RANK() OVER (ORDER BY salary DESC) AS rk,
+    DENSE_RANK() OVER (ORDER BY salary DESC) AS drk
+FROM employees;
+```
+
+**Function Types:**
+- `ROW_NUMBER()`: Assigns a unique, sequential number (1, 2, 3, 4). Does not handle ties.
+- `RANK()`: Assigns ranks with gaps for ties (e.g., 1, 1, 3, 4).
+- `DENSE_RANK()`: Assigns ranks with no gaps for ties (e.g., 1, 1, 2, 3).
+
+---
+
+## 📊 Partitioning Data
+
+`PARTITION BY`: Divides the data into groups (partitions) and applies the window function within each group.
+
+```sql
+SELECT
+    department,
+    name,
+    salary,
+    RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS dept_rank
+FROM employees;
+```
+*Ranks employees within each department.*
+
+---
+
+## ⏩ LEAD & LAG – Accessing Other Rows
+
+- `LEAD(column, offset, default)`: Value from a following row.
+- `LAG(column, offset, default)`: Value from a preceding row.
+
+```sql
+SELECT
+    date,
+    amount,
+    LAG(amount, 1) OVER (ORDER BY date) AS prev_amount,
+    LEAD(amount, 1) OVER (ORDER BY date) AS next_amount
+FROM restaurant
+ORDER BY date;
+```
+*Compare each day's amount with previous and next day's amount.*
+
+---
+
+## 🪜 NTILE – Bucketing Rows
+
+`NTILE(n)`: Divides ordered rows into n roughly equal groups (buckets).
+
+```sql
+SELECT
+    name,
+    salary,
+    NTILE(4) OVER (ORDER BY salary DESC) AS quartile
+FROM employees;
+```
+*Assigns each employee to a salary quartile.*
+
+---
+
+## 🪟 Window Frame Clauses
+
+- `ROWS BETWEEN ... AND ...`: Defines the window frame relative to the current row.
+    - `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`: From the first row to the current row (running total).
+    - `ROWS BETWEEN N PRECEDING AND CURRENT ROW`: Sliding window of N+1 rows.
+    - `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`: The entire partition.
+
+```sql
+-- 3-day moving sum
+SELECT
+    date,
+    SUM(amount) OVER (
+        ORDER BY date
+        ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+    ) AS moving_sum
+FROM restaurant;
+```
+
+---
+
+## 📝 Practical Use Cases
+
+- Moving averages and sums (trend analysis)
+- Running totals (cumulative sales, balances)
+- Ranking within groups (top-N per category)
+- Comparing current row to previous/next (growth, change detection)
+- Percentiles and bucketing (`NTILE`)
+
+---
+
+## 🚩 Quick Revision Table
+
+| Function/Clause           | Purpose/Example                        |
+|---------------------------|----------------------------------------|
+| `AVG() OVER (...)`        | Moving average, running average        |
+| `SUM() OVER (...)`        | Running total                          |
+| `ROW_NUMBER() OVER (...)` | Unique row number per partition/order  |
+| `RANK(), DENSE_RANK()`    | Ranking with/without gaps              |
+| `LEAD(), LAG()`           | Access next/previous row's value       |
+| `NTILE(n)`                | Divide rows into n buckets             |
+| `PARTITION BY`            | Restart calculation for each group     |
+| `ORDER BY (in OVER)`      | Define row order within window         |
+| `ROWS BETWEEN ...`        | Define window frame (moving window)    |
+
+---
+
+## Summary
+
+Window functions are powerful tools for advanced analytics, enabling calculations like running totals, moving averages, rankings, and more—without collapsing your result set. Mastering them is essential for data analysis and SQL interviews.
